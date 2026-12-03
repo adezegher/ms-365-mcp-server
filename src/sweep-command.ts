@@ -61,6 +61,30 @@ export function graphClientAdapter(graphClient: GraphClient, accessToken?: strin
   };
 }
 
+/** The cached sign-in's account and token, or the one-shot result that says why there is none. */
+export async function cachedSignIn(
+  authManager: AuthManager
+): Promise<{ account: string | null; token: string } | SweepCommandResult> {
+  try {
+    const current = await authManager.getCurrentAccount();
+    if (!current) return { code: SWEEP_EXIT.notSignedIn, output: { error: 'not_signed_in' } };
+    const token = await authManager.getToken();
+    if (!token) return { code: SWEEP_EXIT.notSignedIn, output: { error: 'not_signed_in' } };
+    return { account: current.username ?? null, token };
+  } catch (error) {
+    if (isSignInError(error)) {
+      return {
+        code: SWEEP_EXIT.notSignedIn,
+        output: { error: 'not_signed_in', message: (error as Error).message },
+      };
+    }
+    return {
+      code: SWEEP_EXIT.graphError,
+      output: { error: 'graph_error', message: (error as Error).message },
+    };
+  }
+}
+
 function sweepOptions(args: SweepCommandArgs): SweepOptions {
   if (typeof args.timezone === 'string' && args.timezone.trim() !== '') {
     assertTimeZone(args.timezone.trim());
@@ -94,26 +118,9 @@ export async function sweepCommand(
     };
   }
 
-  let account: string | null;
-  let token: string | null;
-  try {
-    const current = await authManager.getCurrentAccount();
-    if (!current) return { code: SWEEP_EXIT.notSignedIn, output: { error: 'not_signed_in' } };
-    account = current.username ?? null;
-    token = await authManager.getToken();
-    if (!token) return { code: SWEEP_EXIT.notSignedIn, output: { error: 'not_signed_in' } };
-  } catch (error) {
-    if (isSignInError(error)) {
-      return {
-        code: SWEEP_EXIT.notSignedIn,
-        output: { error: 'not_signed_in', message: (error as Error).message },
-      };
-    }
-    return {
-      code: SWEEP_EXIT.graphError,
-      output: { error: 'graph_error', message: (error as Error).message },
-    };
-  }
+  const signedIn = await cachedSignIn(authManager);
+  if ('code' in signedIn) return signedIn;
+  const { account, token } = signedIn;
 
   try {
     const graph = graphClientAdapter(await makeGraphClient(), token);

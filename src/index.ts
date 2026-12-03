@@ -13,6 +13,7 @@ import {
 import { createTokenCacheStorage } from './token-cache-storage.js';
 import { dumpError, getActiveResources } from './crash-logging.js';
 import { version } from './version.js';
+import { addAttendeeCommand } from './add-attendee-command.js';
 import { sweepCommand } from './sweep-command.js';
 import GraphClient from './graph-client.js';
 import { getSecrets } from './secrets.js';
@@ -134,6 +135,19 @@ async function main(): Promise<void> {
       );
       // Exit from the write callback: a large JSON on a pipe could be cut off otherwise
       process.stdout.write(`${JSON.stringify(result.output)}\n`, () => process.exit(result.code));
+      return;
+    }
+
+    if (args.addAttendee) {
+      const result = await addAttendeeCommand(
+        authManager,
+        async () => new GraphClient(authManager, await getSecrets()),
+        args
+      );
+      const printed = result.lines
+        ? `${result.lines.join('\n')}\n`
+        : `${JSON.stringify(result.output)}\n`;
+      process.stdout.write(printed, () => process.exit(result.code));
       return;
     }
 

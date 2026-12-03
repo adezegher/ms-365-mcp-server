@@ -38,6 +38,20 @@ program
     '--timezone <zone>',
     'With --sweep: IANA time zone for the window and for returned times (default: the system zone for the window, UTC for times)'
   )
+  .option(
+    '--add-attendee',
+    'Add ONE attendee (--address) to ONE single event (--event, optionally --calendar) so Exchange mails the invite, then exit. Refused unless you organize the event and nobody else is on it. With --dry-run, print what would happen and write nothing. Exit 0 ok, 2 bad arguments, 3 not signed in, 4 Graph or network error, 5 refused.'
+  )
+  .option('--event <id>', 'With --add-attendee: the event id')
+  .option(
+    '--calendar <id>',
+    'With --add-attendee: the calendar id from list-calendars ("default" or unset: the default calendar)'
+  )
+  .option('--address <email>', 'With --add-attendee: the one email address to invite')
+  .option(
+    '--dry-run',
+    'With --add-attendee: read the event and print the approval lines; write nothing'
+  )
   .option('--select-account <accountId>', 'Select a specific account by ID')
   .option('--remove-account <accountId>', 'Remove a specific account by ID')
   .option(
@@ -174,6 +188,11 @@ export interface CommandOptions {
   verifyLogin?: boolean;
   listAccounts?: boolean;
   sweep?: boolean;
+  addAttendee?: boolean;
+  event?: string;
+  calendar?: string;
+  address?: string;
+  dryRun?: boolean;
   days?: string;
   calendars?: string;
   tasks?: boolean;

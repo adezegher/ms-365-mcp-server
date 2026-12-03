@@ -861,6 +861,28 @@ default or specific calendar) then refuse a body carrying `attendees` (any casin
 the event and refuses with `{"error": "event_has_attendees"}` when it has an attendee other
 than the organizer. Nothing is written in either case. Off by default.
 
+## Add One Attendee
+
+`--add-attendee` invites ONE person to ONE event, so Exchange mails the invite from the
+signed-in user. It is a one-shot, not an MCP tool: no-attendees mode does not apply to it, and
+the caller asks the user before every run.
+
+```bash
+ms-365-mcp-server --add-attendee --event <id> [--calendar <id>|default] --address <email> [--dry-run]
+```
+
+- One plain email address; no name, comment, body or other field is written. The PATCH carries
+  `attendees` only.
+- Refused (exit 5, `{"status":"refused","reason":...}`) when the event is cancelled
+  (`event_cancelled`), recurring (`not_single_event`), not organized by the user
+  (`not_organizer`), when the address is the organizer's (`address_is_organizer`), or when someone
+  besides the organizer is already on it (`event_has_attendees`: an update would mail them too).
+- An address already on the event writes nothing: `{"status":"already_there"}`.
+- Success: `{"status":"added","address":...}`. The output holds no event text.
+- `--dry-run` reads the event, writes nothing and prints the lines to approve on (event, time,
+  place, organizer, the address, what would happen or why it is refused), exit 0.
+- Exit codes: `0` ok, `2` bad arguments, `3` not signed in, `4` Graph or network error, `5` refused.
+
 ## Reading Mail as Clean Text
 
 `read-mail-text` returns messages as text with the bulk junk removed. Graph's
