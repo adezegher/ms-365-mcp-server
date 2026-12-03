@@ -59,7 +59,7 @@ export const DEFAULT_CALENDAR = 'default';
 
 const ADDRESS_MAX = 254;
 const ADDRESS_RE = /^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/;
-const ID_RE = /^[A-Za-z0-9_=+\-.]{1,512}$/;
+const ID_RE = /^[A-Za-z0-9_=+.][A-Za-z0-9_=+\-.]{0,511}$/;
 
 export function parseAddress(value: unknown): string {
   if (typeof value !== 'string' || value.length > ADDRESS_MAX || !ADDRESS_RE.test(value)) {
