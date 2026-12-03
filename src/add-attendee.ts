@@ -43,6 +43,8 @@ export interface EventFacts {
   end: string;
   location: string;
   organizer: string;
+  body: string;
+  hasAttachments: boolean;
 }
 
 export type AddAttendeeOutcome =
@@ -86,7 +88,7 @@ export function eventPath(eventId: string, calendarId?: string): string {
 }
 
 const SELECT =
-  '$select=id,subject,start,end,location,organizer,attendees,isOrganizer,isCancelled,type';
+  '$select=id,subject,start,end,location,organizer,attendees,isOrganizer,isCancelled,type,bodyPreview,hasAttachments';
 
 type GraphAttendee = {
   emailAddress?: { address?: unknown; name?: unknown };
@@ -104,9 +106,16 @@ type GraphEvent = {
   isOrganizer?: unknown;
   isCancelled?: unknown;
   type?: unknown;
+  bodyPreview?: unknown;
+  hasAttachments?: unknown;
 };
 
-const text = (value: unknown): string => (typeof value === 'string' ? value : '');
+const text = (value: unknown): string =>
+  typeof value === 'string'
+    ? // eslint-disable-next-line no-control-regex -- control characters are exactly what is removed
+      value.replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, ' ')
+    : '';
+const BODY_MAX = 200;
 const addressOf = (entry: GraphAttendee | undefined): string =>
   text(entry?.emailAddress?.address).trim().toLowerCase();
 
@@ -122,6 +131,8 @@ function factsOf(event: GraphEvent): EventFacts {
     end: moment(event.end),
     location: text(event.location?.displayName),
     organizer: text(event.organizer?.emailAddress?.address),
+    body: text(event.bodyPreview).trim().slice(0, BODY_MAX),
+    hasAttachments: event.hasAttachments === true,
   };
 }
 
@@ -211,11 +222,7 @@ export async function runAddAttendee(
 /** The lines James's host shows Alec on the approval: the event, who is invited, what happens. */
 export function describeLines(outcome: AddAttendeeOutcome): string[] {
   const { event } = outcome;
-  const lines = [`Event: ${event.subject || '(no title)'}`];
-  if (event.start || event.end) lines.push(`When: ${event.start} to ${event.end}`);
-  if (event.location) lines.push(`Where: ${event.location}`);
-  if (event.organizer) lines.push(`Organizer: ${event.organizer}`);
-  lines.push(`Invite: ${outcome.address}`);
+  const lines = [`Invite: ${outcome.address}`];
   switch (outcome.status) {
     case 'would_add':
       lines.push(`Outlook will mail the invite to ${outcome.address} from Alec's account.`);
@@ -230,5 +237,11 @@ export function describeLines(outcome: AddAttendeeOutcome): string[] {
       lines.push('Invite sent.');
       break;
   }
+  lines.push(`Event: ${event.subject || '(no title)'}`);
+  if (event.start || event.end) lines.push(`When: ${event.start} to ${event.end}`);
+  if (event.location) lines.push(`Where: ${event.location}`);
+  if (event.organizer) lines.push(`Organizer: ${event.organizer}`);
+  lines.push(`Body (the invite carries all of it): ${event.body || '(empty)'}`);
+  if (event.hasAttachments) lines.push('Attachments: yes, the invite carries them');
   return lines;
 }

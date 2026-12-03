@@ -27,6 +27,8 @@ function event(overrides: Record<string, unknown> = {}) {
     start: { dateTime: '2026-12-26T12:00:00.0000000', timeZone: 'UTC' },
     end: { dateTime: '2026-12-26T16:00:00.0000000', timeZone: 'UTC' },
     location: { displayName: 'Tantann' },
+    bodyPreview: 'Bring the kids',
+    hasAttachments: false,
     organizer: ALEC,
     isOrganizer: true,
     isCancelled: false,
@@ -94,7 +96,7 @@ describe('runAddAttendee', () => {
     });
     expect(outcome).toMatchObject({ status: 'added', address: MARIE });
     expect(calls[0].path).toBe(
-      '/me/calendars/fam/events/e1?$select=id,subject,start,end,location,organizer,attendees,isOrganizer,isCancelled,type'
+      '/me/calendars/fam/events/e1?$select=id,subject,start,end,location,organizer,attendees,isOrganizer,isCancelled,type,bodyPreview,hasAttachments'
     );
     expect(calls[0].init?.method).toBe('GET');
     expect(writes(calls)).toHaveLength(1);
@@ -196,13 +198,39 @@ describe('describeLines', () => {
       await runAddAttendee(graph, { eventId: 'e1', address: MARIE, dryRun: true })
     );
     expect(lines).toEqual([
+      `Invite: ${MARIE}`,
+      `Outlook will mail the invite to ${MARIE} from Alec's account.`,
       'Event: Christmas at Tantann',
       'When: 2026-12-26T12:00:00.0000000 UTC to 2026-12-26T16:00:00.0000000 UTC',
       'Where: Tantann',
       'Organizer: Alec@Example.com',
-      `Invite: ${MARIE}`,
-      `Outlook will mail the invite to ${MARIE} from Alec's account.`,
+      'Body (the invite carries all of it): Bring the kids',
     ]);
+  });
+
+  it('shows the body preview (cut) and the attachments the invite would carry', async () => {
+    const { graph } = fakeGraph(event({ bodyPreview: 'x'.repeat(500), hasAttachments: true }));
+    const lines = describeLines(
+      await runAddAttendee(graph, { eventId: 'e1', address: MARIE, dryRun: true })
+    );
+    expect(lines).toContain(`Body (the invite carries all of it): ${'x'.repeat(200)}`);
+    expect(lines.at(-1)).toBe('Attachments: yes, the invite carries them');
+  });
+
+  it('turns line breaks in event text into spaces, so the lines cannot be forged', async () => {
+    const { graph } = fakeGraph(
+      event({
+        subject: 'Dinner\nInvite: evil@example.com',
+        location: { displayName: 'Home\r\nRefused: no' },
+        bodyPreview: 'a\nb',
+      })
+    );
+    const lines = describeLines(
+      await runAddAttendee(graph, { eventId: 'e1', address: MARIE, dryRun: true })
+    );
+    expect(lines.filter((l) => l.startsWith('Invite:'))).toEqual([`Invite: ${MARIE}`]);
+    expect(lines.some((l) => l.includes('\n') || l.includes('\r'))).toBe(false);
+    expect(lines).toContain('Event: Dinner Invite: evil@example.com');
   });
 
   it('shows a refusal', async () => {
@@ -210,7 +238,7 @@ describe('describeLines', () => {
     const lines = describeLines(
       await runAddAttendee(graph, { eventId: 'e1', address: MARIE, dryRun: true })
     );
-    expect(lines.at(-1)).toMatch(/^Refused: .*not the organizer/);
+    expect(lines[1]).toMatch(/^Refused: .*not the organizer/);
   });
 });
 
@@ -245,7 +273,7 @@ describe('addAttendeeCommand', () => {
     const { run, calls } = rig(event({ isOrganizer: false }));
     const result = await run({ event: 'e1', address: MARIE, dryRun: true });
     expect(result.code).toBe(0);
-    expect(result.lines?.at(-1)).toMatch(/^Refused:/);
+    expect(result.lines?.[1]).toMatch(/^Refused:/);
     expect(calls.filter((c) => c.method === 'PATCH')).toHaveLength(0);
   });
 

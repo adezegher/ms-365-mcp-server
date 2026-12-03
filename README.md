@@ -880,7 +880,7 @@ ms-365-mcp-server --add-attendee --event <id> [--calendar <id>|default] --addres
 - An address already on the event writes nothing: `{"status":"already_there"}`.
 - Success: `{"status":"added","address":...}`. The output holds no event text.
 - `--dry-run` reads the event, writes nothing and prints the lines to approve on (event, time,
-  place, organizer, the address, what would happen or why it is refused), exit 0.
+  place, organizer, body preview, attachments, what would happen or why it is refused), exit 0.
 - Exit codes: `0` ok, `2` bad arguments, `3` not signed in, `4` Graph or network error, `5` refused.
 
 ## Reading Mail as Clean Text
